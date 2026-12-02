@@ -6,8 +6,8 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #pragma once
-#include "Common.hpp"
-#include <Flow/Factory.hpp>
+#include "Export.hpp"
+#include <Langulus/Factory.hpp>
 
 
 namespace GLFW

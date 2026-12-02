@@ -32,5 +32,6 @@ namespace GLFW
 
       bool Update(Time);
       void Create(Verb&);
+      void Teardown() override;
    };
 }

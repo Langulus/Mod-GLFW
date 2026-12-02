@@ -28,8 +28,7 @@ namespace GLFW
    ///   @param descriptor instructions for configuring the module            
    Platform::Platform(Runtime* runtime, Neat const&)
       : Downcastable {this}
-      , Module       {runtime}
-      , mWindows     {this} {
+      , Module       {runtime} {
       VERBOSE_GLFW("Initializing...");
 
       // Bind our logger first                                          
@@ -72,6 +71,11 @@ namespace GLFW
    /// Create/Destroy platform components, such as native windows             
    ///   @param verb the creation/destruction verb                            
    void Platform::Create(Verb& verb) {
-      mWindows.Create(verb);
+      mWindows.Create(this, verb);
+   }
+
+   /// Release all windows before the runtime is destroyed                 
+   void Platform::Teardown() {
+      mWindows.Teardown();
    }
 }

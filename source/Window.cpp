@@ -7,12 +7,28 @@
 ///                                                                           
 #include "Window.hpp"
 #include "Platform.hpp"
-#include <Flow/Verbs/Interact.hpp>
-#include <Flow/Verbs/Interpret.hpp>
-#include <Entity/Event.hpp>
+#include <Langulus/Verbs/Emit.hpp>
+#include <Langulus/Verbs/Interpret.hpp>
+#include <Langulus/Event.hpp>
+#include <Langulus/Thing.hpp>
 #include <GLFW/glfw3native.h>
+#include <chrono>
 
 using namespace GLFW;
+
+/// LOCAL STUB (not upstream): Part::RunIn and Thing::DoIn are commented out on
+/// wip, so dispatch only to the direct owners via the exported Thing::Do. The
+/// seek direction is ignored until upstream restores hierarchical execution.
+template<Seek, CT::Executable V>
+V& Langulus::Things::Part::RunIn(V& verb) {
+   for (auto& owner : mOwners) {
+      V local = verb;
+      const_cast<Thing*>(*owner)->Do(local);
+      if (local.IsDone())
+         verb << Abandon(local.GetOutput());
+   }
+   return verb;
+}
 
 
 /// Get native window handle as type-erased void pointer                      
@@ -62,7 +78,7 @@ Window::Window(GLFW::Platform const* producer, Neat const& descriptor)
    // Create the canvas                                                 
    mGLFWWindow = glfwCreateWindow(
       int((*mSize)[0]), int((*mSize)[1]),
-      mTitle->Terminate().GetRaw(),
+      mTitle->GetRaw(),
       nullptr, nullptr
    );
 
@@ -106,7 +122,7 @@ Window::Window(GLFW::Platform const* producer, Neat const& descriptor)
 /*Window::Window(Window&& other) noexcept
    : Things::Window {Forward<Things::Window>(other)}
    , ProducedFrom {Forward<ProducedFrom>(other)}
-   , mGLFWWindow {Move(other.mGLFWWindow)}
+   , mGLFWWindow {::std::exchange(other.mGLFWWindow, nullptr)}
    , mScrollChange {other.mScrollChange} {
    // Make sure the internal user pointer points to new place, too   
    if (mGLFWWindow)
@@ -117,7 +133,7 @@ Window::Window(GLFW::Platform const* producer, Neat const& descriptor)
 ///   @param other - the window to move                                       
 /*Window& Window::operator = (Window&& other) noexcept {
    Things::Window::operator = (Forward<Things::Window>(other));
-   mGLFWWindow = Move(other.mGLFWWindow);
+   mGLFWWindow = ::std::exchange(other.mGLFWWindow, nullptr);
    mScrollChange = other.mScrollChange;
    if (mGLFWWindow)
       glfwSetWindowUserPointer(mGLFWWindow, this);
@@ -138,7 +154,7 @@ void Window::Refresh() {
    // Refresh unpinned properties from hierarchy                     
    SeekValue(mSize);
    if (SeekValue(mTitle))
-      glfwSetWindowTitle(mGLFWWindow, mTitle->Terminate().GetRaw());
+      glfwSetWindowTitle(mGLFWWindow, mTitle->GetRaw());
 }
 
 /// Associate some specific tags of a window                                  
@@ -149,7 +165,7 @@ void Window::Associate(Verb& verb) {
    verb.ForEachDeep([&](Tag const& tag) {
       if (tag.IsTag<Tags::Clipboard>()) {
          // Update system clipboard                                  
-         mClipboard = tag.As<Text>().Terminate();
+         mClipboard = tag.As<Text>();
          glfwSetClipboardString(mGLFWWindow, mClipboard->GetRaw());
       }
    });
@@ -160,9 +176,20 @@ void Window::Update() {
    if (not mGLFWWindow)
       return;
 
-   // Expose the current clipboard - it might be used by other       
-   // modules, like UI for example                                   
-   mClipboard = Text {glfwGetClipboardString(mGLFWWindow)};
+   // Expose the current clipboard - it might be used by other
+   // modules, like UI for example
+   // LOCAL (not upstream): reading the clipboard on every frame fails
+   // with "Access is denied" whenever another process holds it open,
+   // and GLFW logs an error each time. Read it only while focused, at
+   // most twice a second, and keep the last value on failure.
+   static auto lastClipboardRead = std::chrono::steady_clock::time_point {};
+   const auto now = std::chrono::steady_clock::now();
+   if (glfwGetWindowAttrib(mGLFWWindow, GLFW_FOCUSED)
+   and now - lastClipboardRead >= std::chrono::milliseconds(500)) {
+      lastClipboardRead = now;
+      if (auto clip = glfwGetClipboardString(mGLFWWindow))
+         mClipboard = Text {clip};
+   }
 
    // Update gradients, even if window is not interactable           
    mMousePosition->Update();
@@ -182,7 +209,7 @@ void Window::Update() {
       auto md = mMousePosition->Delta();
       if (md) {
          // Any mouse movement                                       
-         Verbs::Interact interact {Events::MouseMove{md}};
+         Verbs::Emit interact {Events::MouseMove {EventState::Point, md}};
          RunIn<Seek::HereAndBelow>(interact);
       }
 
@@ -190,14 +217,14 @@ void Window::Update() {
       auto ms = mMouseScroll->Delta();
       if (ms) {
          // Any mouse scrolling                                      
-         Verbs::Interact interact {Events::MouseScroll{ms}};
+         Verbs::Emit interact {Events::MouseScroll {EventState::Point, ms}};
          RunIn<Seek::HereAndBelow>(interact);
       }
    }
 
    if (mTextInput) {
       // Interact using queried text input for the window            
-      Verbs::Interact interact {Events::WindowText{Move(mTextInput)}};
+      Verbs::Emit interact {Events::WindowText {EventState::Point, Move(mTextInput)}};
       RunIn<Seek::HereAndBelow>(interact);
    }
 }
@@ -242,7 +269,7 @@ void Window::AccumulateScroll(Vec2 const& offset) noexcept {
 /// Get the native window handle                                           
 ///   @return the native window handle as void*                            
 void* Window::GetNativeHandle() const noexcept {
-   return *mNativeWindowHandle;
+   return const_cast<void*>(static_cast<const void*>(*mNativeWindowHandle));
 }
 
 /// Get the size of the window                                             
@@ -276,8 +303,8 @@ void OnClosed(GLFWwindow* window) {
 
    glfwHideWindow(window);
 
-   Verbs::Interact interact {
-      Events::WindowClose {canvas->GetNativeHandle()}
+   Verbs::Emit interact {
+      Events::WindowClose {EventState::Point, canvas->GetNativeHandle()}
    };
    canvas->RunIn<Seek::HereAndBelow>(interact);
 }
@@ -290,13 +317,13 @@ void OnClosed(GLFWwindow* window) {
 ///   @param mods - i guess it has something to do with key combinations   
 void OnKeyboardKey(
    GLFWwindow* window, int key,
-   UNUSED() int scancode, UNUSED() int action, UNUSED() int mods
+   [[maybe_unused]] int scancode, [[maybe_unused]] int action, [[maybe_unused]] int mods
 ) {
    auto canvas = GetPart(window);
    if (not canvas->IsInteractable())
       return;
 
-   Verbs::Interact interact {};
+   Verbs::Emit interact {};
    EventState state;
 
    switch (key) {
@@ -666,7 +693,7 @@ void OnMove(GLFWwindow* window, int x, int y) {
    if (not canvas->IsInteractable())
       return;
 
-   Verbs::Interact interact {Events::WindowMove {Vec2(x, y)}};
+   Verbs::Emit interact {Events::WindowMove {EventState::Point, Vec2(x, y)}};
    canvas->RunIn<Seek::HereAndBelow>(interact);
 }
 
@@ -682,7 +709,7 @@ void OnResize(GLFWwindow* window, int x, int y) {
    // Update hierarchy                                               
    canvas->SetSize(x, y);
 
-   Verbs::Interact interact {Events::WindowResize {Vec2(x, y)}};
+   Verbs::Emit interact {Events::WindowResize {EventState::Point, Vec2(x, y)}};
    canvas->RunIn<Seek::HereAndBelow>(interact);
 }
 
@@ -695,14 +722,14 @@ void OnFocus(GLFWwindow* window, int focused) {
       return;
 
    if (focused) {
-      Verbs::Interact interact {
-         Events::WindowFocus {canvas->GetNativeHandle()}
+      Verbs::Emit interact {
+         Events::WindowFocus {EventState::Point, canvas->GetNativeHandle()}
       };
       canvas->RunIn<Seek::HereAndBelow>(interact);
    }
    else {
-      Verbs::Interact interact {
-         Events::WindowUnfocus {canvas->GetNativeHandle()}
+      Verbs::Emit interact {
+         Events::WindowUnfocus {EventState::Point, canvas->GetNativeHandle()}
       };
       canvas->RunIn<Seek::HereAndBelow>(interact);
    }
@@ -717,14 +744,14 @@ void OnMinimize(GLFWwindow* window, int iconified) {
       return;
 
    if (iconified) {
-      Verbs::Interact interact {
-         Events::WindowMinimize {canvas->GetNativeHandle()}
+      Verbs::Emit interact {
+         Events::WindowMinimize {EventState::Point, canvas->GetNativeHandle()}
       };
       canvas->RunIn<Seek::HereAndBelow>(interact);
    }
    else {
-      Verbs::Interact interact {
-         Events::WindowMaximize {canvas->GetNativeHandle()}
+      Verbs::Emit interact {
+         Events::WindowMaximize {EventState::Point, canvas->GetNativeHandle()}
       };
       canvas->RunIn<Seek::HereAndBelow>(interact);
    }
@@ -739,8 +766,8 @@ void OnResolutionChange(GLFWwindow* window, int x, int y) {
    if (canvas->IsClosed())
       return;
 
-   Verbs::Interact interact {
-      Events::WindowResolutionChange {Vec2(x, y)}
+   Verbs::Emit interact {
+      Events::WindowResolutionChange {EventState::Point, Vec2(x, y)}
    };
    canvas->RunIn<Seek::HereAndBelow>(interact);
 }
@@ -754,14 +781,14 @@ void OnHover(GLFWwindow* window, int entered) {
       return;
 
    if (entered) {
-      Verbs::Interact interact {
-         Events::WindowMouseHoverIn {canvas->GetNativeHandle()}
+      Verbs::Emit interact {
+         Events::WindowMouseHoverIn {EventState::Point, canvas->GetNativeHandle()}
       };
       canvas->RunIn<Seek::HereAndBelow>(interact);
    }
    else {
-      Verbs::Interact interact {
-         Events::WindowMouseHoverOut {canvas->GetNativeHandle()}
+      Verbs::Emit interact {
+         Events::WindowMouseHoverOut {EventState::Point, canvas->GetNativeHandle()}
       };
       canvas->RunIn<Seek::HereAndBelow>(interact);
    }
@@ -772,12 +799,12 @@ void OnHover(GLFWwindow* window, int entered) {
 ///   @param button - button that was pressed or realeased                 
 ///   @param action - the action that the button performed                 
 ///   @param mods - mods for button combinations                           
-void OnMouseKey(GLFWwindow* window, int button, UNUSED() int action, UNUSED() int mods) {
+void OnMouseKey(GLFWwindow* window, int button, [[maybe_unused]] int action, [[maybe_unused]] int mods) {
    auto canvas = GetPart(window);
    if (not canvas->IsInteractable())
       return;
 
-   Verbs::Interact interact {};
+   Verbs::Emit interact {};
    EventState state;
 
    switch (button) {
@@ -816,7 +843,7 @@ void OnMouseKey(GLFWwindow* window, int button, UNUSED() int action, UNUSED() in
 /// and all localization stuff on your platform                            
 ///   @param window - the event's owner                                    
 ///   @param codepoint - UTF-32 code point                                 
-void OnTextInput(GLFWwindow* window, UNUSED() unsigned codepoint) {
+void OnTextInput(GLFWwindow* window, [[maybe_unused]] unsigned codepoint) {
    auto canvas = GetPart(window);
    if (not canvas->IsInteractable())
       return;
@@ -846,10 +873,11 @@ void OnFileDrop(GLFWwindow* window, int count, const char** paths) {
    if (not canvas->IsInteractable())
       return;
 
-   Events::WindowFileDrop dropped;
+   Many files;
    for (int i = 0; i < count; ++i)
-      dropped.mPayload << Text {paths[i]};
+      files << Text {paths[i]};
+   Events::WindowFileDrop dropped {EventState::Point, Langulus::Absorb, Move(files)};
 
-   Verbs::Interact interact {dropped};
+   Verbs::Emit interact {dropped};
    canvas->RunIn<Seek::HereAndBelow>(interact);
 }

@@ -7,9 +7,10 @@
 ///                                                                           
 #pragma once
 #include "Cursor.hpp"
-#include <Math/Gradient.hpp>
-#include <Math/Vector.hpp>
-#include <Entity/Pin.hpp>
+#include <Langulus/Math/Gradient.hpp>
+#include <Langulus/Math/Vector.hpp>
+#include <Langulus/TPin.hpp>
+#include <Langulus/Verbs/Associate.hpp>
 
 
 namespace GLFW
@@ -28,28 +29,28 @@ namespace GLFW
 
    private:
       // The window handle (GLFW specific)                              
-      Own<GLFWwindow*> mGLFWWindow;
+      GLFWwindow* mGLFWWindow = nullptr;
       // Window title                                                   
-      Tags::Name::Tag<Pin<Text>> mTitle = "<untitled>";
+      Pin<Text, Tags::Name> mTitle = Text {"<untitled>"};
       // Window size, in pixels                                         
-      Tags::Size::Tag<Pin<Scale2>> mSize;
+      Pin<Scale2, Tags::Size> mSize;
       // Whether or not cursor is enabled                               
-      Tags::Cursor::Tag<Own<Cursor*>> mCursor;
+      Own<Cursor*, Tags::Cursor> mCursor;
       // Whether or not fullscreen is enabled on a specific monitor     
-      Tags::Monitor::Tag<Own<Monitor*>> mMonitor;
+      Own<Monitor*, Tags::Monitor> mMonitor;
       // Native window handle, used by other modules, like Vulkan       
-      Tags::NativeWindowHandle::Tag<Own<void*>> mNativeWindowHandle;
+      Own<void*, Tags::NativeWindowHandle> mNativeWindowHandle;
 
       // Relative scrolling accumulator                                 
       Vec2 mScrollChange;
       // Mouse position, relative to window                             
-      Tags::MousePosition::Tag<Grad2v2> mMousePosition;
+      Own<Grad2v2, Tags::MousePosition> mMousePosition;
       // Mouse scroll                                                   
-      Tags::MouseScroll::Tag<Grad2v2> mMouseScroll;
+      Own<Grad2v2, Tags::MouseScroll> mMouseScroll;
       // Text input accumulator                                         
       Text mTextInput;
       // Clipboard                                                      
-      Tags::Clipboard::Tag<Text> mClipboard;
+      Own<Text, Tags::Clipboard> mClipboard;
 
       using CTTI_Members = Members<
          &Window::mSize,
