@@ -17,15 +17,20 @@
 using namespace GLFW;
 
 /// LOCAL STUB (not upstream): Part::RunIn and Thing::DoIn are commented out on
-/// wip, so dispatch only to the direct owners via the exported Thing::Do. The
-/// seek direction is ignored until upstream restores hierarchical execution.
+/// wip. Deliver to capable parts on this window's direct owners only.
 template<Seek, CT::Executable V>
 V& Langulus::Things::Part::RunIn(V& verb) {
    for (auto& owner : mOwners) {
-      V local = verb;
-      const_cast<Thing*>(*owner)->Do(local);
-      if (local.IsDone())
-         verb << Abandon(local.GetOutput());
+      for (auto part : owner->GetParts()) {
+         const auto& abilities = part->Downcast().type.GetOrigin().GetVerbs();
+         if (abilities.find(verb.GetVerb().GetDefinition()) == abilities.end())
+            continue;
+         V local = verb;
+         if (local.In(part).Run()) {
+            if (local.GetOutput()) verb << Abandon(local.GetOutput());
+            verb.Done();
+         }
+      }
    }
    return verb;
 }
@@ -238,7 +243,8 @@ void Window::Update() {
 ///   @param x - horizontal size                                           
 ///   @param y - vertical size                                             
 void Window::SetSize(int x, int y) {
-   mSize = Scale2 {x, y};
+   // A pinned creation hint must not hide an actual client resize.
+   *mSize = Scale2 {x, y};
 }
 
 /// Check if window is closed                                              
@@ -303,7 +309,7 @@ auto GetPart(GLFWwindow* window) {
 ///   @param window - the event's owner                                    
 void OnClosed(GLFWwindow* window) {
    auto canvas = GetPart(window);
-   if (not canvas->IsInteractable())
+   if (canvas->IsClosed())
       return;
 
    glfwHideWindow(window);
@@ -322,14 +328,14 @@ void OnClosed(GLFWwindow* window) {
 ///   @param mods - i guess it has something to do with key combinations   
 void OnKeyboardKey(
    GLFWwindow* window, int key,
-   [[maybe_unused]] int scancode, [[maybe_unused]] int action, [[maybe_unused]] int mods
+   [[maybe_unused]] int scancode, int action, [[maybe_unused]] int mods
 ) {
    auto canvas = GetPart(window);
-   if (not canvas->IsInteractable())
+   if (not canvas->IsInteractable() or action == GLFW_REPEAT)
       return;
 
    Verbs::Emit interact {};
-   EventState state;
+   EventState state {action == GLFW_PRESS ? EventState::Begin : EventState::End};
 
    switch (key) {
    case GLFW_KEY_SPACE:
@@ -708,11 +714,9 @@ void OnMove(GLFWwindow* window, int x, int y) {
 ///   @param y - new scale (height in pixels)                              
 void OnResize(GLFWwindow* window, int x, int y) {
    auto canvas = GetPart(window);
+   canvas->SetSize(x, y);
    if (not canvas->IsInteractable())
       return;
-
-   // Update hierarchy                                               
-   canvas->SetSize(x, y);
 
    Verbs::Emit interact {Events::WindowResize {EventState::Point, Vec2(x, y)}};
    canvas->RunIn<Seek::HereAndBelow>(interact);
@@ -804,18 +808,21 @@ void OnHover(GLFWwindow* window, int entered) {
 ///   @param button - button that was pressed or realeased                 
 ///   @param action - the action that the button performed                 
 ///   @param mods - mods for button combinations                           
-void OnMouseKey(GLFWwindow* window, int button, [[maybe_unused]] int action, [[maybe_unused]] int mods) {
+void OnMouseKey(GLFWwindow* window, int button, int action, [[maybe_unused]] int mods) {
    auto canvas = GetPart(window);
    if (not canvas->IsInteractable())
       return;
 
    Verbs::Emit interact {};
-   EventState state;
+   EventState state {action == GLFW_PRESS ? EventState::Begin : EventState::End};
 
    switch (button) {
-   case GLFW_MOUSE_BUTTON_LEFT:
-      interact.SetArgument(Keys::LeftMouse {state});
+   case GLFW_MOUSE_BUTTON_LEFT: {
+      double x, y;
+      glfwGetCursorPos(window, &x, &y);
+      interact.SetArgument(Keys::LeftMouse {state, Tags::Data {Vec2 {x, y}}});
       break;
+   }
    case GLFW_MOUSE_BUTTON_RIGHT:
       interact.SetArgument(Keys::RightMouse {state});
       break;
