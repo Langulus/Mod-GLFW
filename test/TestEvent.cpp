@@ -14,11 +14,9 @@ using namespace Langulus;
 using Things::Thing;
 
 SCENARIO("Events") {
-   static_assert(sizeof(Event) == sizeof(Events::WindowClose), "Size mismatch");
-   static_assert(sizeof(Event) == sizeof(Keys::A), "Size mismatch");
    static_assert(CT::Event<Event>, "Event isn't considered CT::Event");
-   static_assert(CT::Event<Events::WindowClose>, "Events::WindowClose isn't considered CT::Event");
-   static_assert(CT::Event<Keys::A>, "Keys::A isn't considered CT::Event");
+   static_assert(CT::Tag<Events::WindowClose>, "Events::WindowClose isn't considered CT::Tag");
+   static_assert(CT::Tag<Keys::A>, "Keys::A isn't considered CT::Tag");
 
    static MemoryState memoryState;
 

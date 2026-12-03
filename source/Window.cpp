@@ -876,7 +876,7 @@ void OnFileDrop(GLFWwindow* window, int count, const char** paths) {
    Many files;
    for (int i = 0; i < count; ++i)
       files << Text {paths[i]};
-   Events::WindowFileDrop dropped {EventState::Point, Langulus::Absorb, Move(files)};
+   Events::WindowFileDrop dropped {EventState::Point, Move(files)};
 
    Verbs::Emit interact {dropped};
    canvas->RunIn<Seek::HereAndBelow>(interact);
