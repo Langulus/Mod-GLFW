@@ -68,7 +68,12 @@ Window::Window(GLFW::Platform const* producer, Neat const& descriptor)
    VERBOSE_GLFW("Initializing...");
 
    // Extract properties from descriptor and hierarchy                  
-   SeekValueAux(descriptor, mSize);
+   if (const auto size = descriptor.GetTag<Tags::Size>(); size and size->Is<int>()) {
+      LglsAssert(size->GetCount() == 2, "Window size requires a width and a height");
+      mSize = Scale2 {size->AsAt<int>(0), size->AsAt<int>(1)};
+      mSize.Pin();
+   }
+   else SeekValueAux(descriptor, mSize);
    SeekValueAux(descriptor, mTitle);
 
    // Make it visible                                                   

@@ -33,7 +33,7 @@ namespace GLFW
       // Window title                                                   
       Pin<Text, Tags::Name> mTitle = Text {"<untitled>"};
       // Window size, in pixels                                         
-      Pin<Scale2, Tags::Size> mSize;
+      Pin<Scale2, Tags::Size> mSize = Scale2 {640, 480};
       // Whether or not cursor is enabled                               
       Own<Cursor*, Tags::Cursor> mCursor;
       // Whether or not fullscreen is enabled on a specific monitor     

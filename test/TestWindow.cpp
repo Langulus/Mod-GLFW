@@ -37,7 +37,7 @@ SCENARIO("Window creation") {
 
       #if LANGULUS_FEATURE(MANAGED_REFLECTION)
          WHEN("The window is created via token") {
-            auto window = root.CreatePartToken("Things::Window");
+            auto window = root.CreatePartToken("Things::Window", Tags::Size {320, 240});
 
             // Update once                                              
             root.Update({});
@@ -46,7 +46,11 @@ SCENARIO("Window creation") {
             REQUIRE(window.GetCount() == 1);
             REQUIRE(window.IsSparse());
             REQUIRE(window.CastsTo<Things::Window>());
-            
+
+            auto* nativeWindow = dynamic_cast<Things::Window*>(root.GetPartMeta(MetaDataOf<Things::Window>()));
+            REQUIRE(nativeWindow);
+            REQUIRE(nativeWindow->GetSize() == Things::Window::Scale2 {320, 240});
+
             REQUIRE(root.GetParts().GetCount() == 1);
          }
       #endif
