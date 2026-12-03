@@ -1,16 +1,16 @@
 cmake_minimum_required(VERSION 3.30)
 project(LangulusModGLFW
     VERSION         1.0.0
-    DESCRIPTION     "Langulus plug-in module for managing native windows using the GLFW library"
+    DESCRIPTION     "Module for managing native windows using the GLFW library"
     HOMEPAGE_URL    https://langulus.com
 )
 
 # Configure GLFW library, it will be statically built inside this module        
-set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS   OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS    OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_DOCS     OFF CACHE BOOL "" FORCE)
+set(GLFW_INSTALL        OFF CACHE BOOL "" FORCE)
 
 # Configure GLFW library                                                        
 fetch_external_module(
@@ -26,14 +26,11 @@ file(GLOB_RECURSE
 )
 
 # Build the module                                                              
-add_library(LangulusModGLFW SHARED ${LANGULUS_MOD_GLFW_SOURCES})
+add_langulus_mod(LangulusModGLFW ${LANGULUS_MOD_GLFW_SOURCES})
 
-target_link_libraries(LangulusModGLFW
-    PRIVATE     Langulus
-                glfw
-)
+target_link_libraries(LangulusModGLFW PRIVATE glfw)
 
 if(LANGULUS_OPTION_TESTING)
-    enable_testing()
-	add_subdirectory(test)
+	enable_testing()
+    add_subdirectory(test)
 endif()

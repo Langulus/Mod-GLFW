@@ -30,7 +30,7 @@ namespace GLFW
        Platform(Runtime*, Neat const&);
       ~Platform();
 
-      bool Update(Time);
+      bool Update(Time) override;
       void Create(Verb&);
       void Teardown() override;
    };

@@ -4,20 +4,9 @@ file(GLOB_RECURSE
 	*.cpp
 )
 
-add_executable(LangulusModGLFWTest ${LANGULUS_MOD_GLFW_TEST_SOURCES})
-
-target_link_libraries(LangulusModGLFWTest
-	PRIVATE		Langulus
-				Catch2
-				glfw
-)
-
-add_dependencies(LangulusModGLFWTest
-	LangulusModGLFW
-)
-
-add_test(
-	NAME		LangulusModGLFWTest
-	COMMAND		LangulusModGLFWTest
-	WORKING_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
+add_langulus_test(LangulusModGLFWTest
+   SOURCES        ${LANGULUS_MOD_GLFW_TEST_SOURCES}
+   LIBRARIES      Langulus
+						glfw
+   DEPENDENCIES   LangulusModGLFW
 )

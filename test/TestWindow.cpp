@@ -5,50 +5,55 @@
 ///                                                                           
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
-#include "Main.hpp"
+#include <Langulus/Testing.hpp>
+#include <Langulus/Allocator.hpp>
 #include <Langulus/CppAPI/Platform.hpp>
-#include <catch2/catch.hpp>
+
+using namespace Langulus;
+using Things::Thing;
 
 
-/// See https://github.com/catchorg/Catch2/blob/devel/docs/tostring.md        
-CATCH_TRANSLATE_EXCEPTION(::Langulus::Exception const& ex) {
-   const Text serialized {ex};
-   return ::std::string {Token {serialized}};
-}
+SCENARIO("Window creation") {
+   static MemoryState memoryState;
 
-SCENARIO("Window creation", "[window]") {
-   static Allocator::State memoryState;
-
-   for (int repeat = 0; repeat != 10; ++repeat) {
-      GIVEN(std::string("Init and shutdown cycle #") + std::to_string(repeat)) {
+   GIVEN("Init and shutdown cycles") {
+      for (int repeat = 0; repeat != 10; ++repeat) {
          // Create root entity                                          
          auto root = Thing::Root<false>("GLFW");
          
          WHEN("The window is created via abstraction") {
             auto window = root.CreatePart<Things::Window>();
+
+            // Update once                                              
+            root.Update({});
             root.DumpHierarchy();
 
             REQUIRE(window.GetCount() == 1);
             REQUIRE(window.IsSparse());
             REQUIRE(window.CastsTo<Things::Window>());
+
             REQUIRE(root.GetParts().GetCount() == 1);
          }
 
       #if LANGULUS_FEATURE(MANAGED_REFLECTION)
          WHEN("The window is created via token") {
             auto window = root.CreatePartToken("Things::Window");
+
+            // Update once                                              
+            root.Update({});
             root.DumpHierarchy();
 
             REQUIRE(window.GetCount() == 1);
             REQUIRE(window.IsSparse());
             REQUIRE(window.CastsTo<Things::Window>());
+            
             REQUIRE(root.GetParts().GetCount() == 1);
          }
       #endif
 
-         // Check for memory leaks after each cycle                     
-         REQUIRE(memoryState.Assert());
       }
+      REQUIRE(memoryState.Assert());
+      REQUIRE_FALSE(Allocator::CollectGarbage());
    }
 }
 
